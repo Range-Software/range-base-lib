@@ -1,3 +1,16 @@
+## Version 1.2.2
+
+### Bug fixes
+
+#### RLogger
+
+- The log handler is called after the global logger lock is released. A handler
+  which logged a message itself (e.g. a trace message from a slot connected to a
+  logger signal) or opened a dialog while the lock was held, deadlocked on the
+  non-recursive lock and froze the application
+
+---
+
 ## Version 1.2.1
 
 ### Improvements

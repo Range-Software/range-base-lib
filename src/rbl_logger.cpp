@@ -357,11 +357,15 @@ void RLogger::print(const RMessage &message)
     {
         RLocker::lock();
         this->printToFile(message.getAtime(), fullMessage);
-        if (this->logHandler)
-        {
-            this->logHandler(RMessage(fullMessage, messageType));
-        }
+        RLogHandler handler = this->logHandler;
         RLocker::unlock();
+        // Handler is called without holding the lock, because it may log
+        // (e.g. trace messages from connected slots) or open a dialog with
+        // its own event loop, which would deadlock on the non-recursive lock.
+        if (handler)
+        {
+            handler(RMessage(fullMessage, messageType));
+        }
     }
 }
 
