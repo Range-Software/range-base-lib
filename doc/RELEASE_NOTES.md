@@ -9,6 +9,13 @@
   logger signal) or opened a dialog while the lock was held, deadlocked on the
   non-recursive lock and froze the application
 
+#### RFileTools
+
+- `RFileTools::writeBinaryFileAtomic()` failed when no temporary file could be
+  created next to the file, e.g. in a sandboxed application which has access to
+  the file selected by the user only. The file is written directly (not
+  atomically) in that case
+
 ---
 
 ## Version 1.2.1

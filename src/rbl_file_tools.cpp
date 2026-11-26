@@ -128,6 +128,9 @@ bool RFileTools::writeBinaryFileAtomic(const QString &fileName, const QByteArray
         }
 
         QSaveFile outFile(fileName);
+        // A sandboxed application may write a file the user selected, but not create
+        // the temporary file next to it which an atomic save is renamed from.
+        outFile.setDirectWriteFallback(true);
 
         if(!outFile.open(QIODevice::WriteOnly))
         {
