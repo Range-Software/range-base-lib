@@ -10,14 +10,27 @@
 class RArgumentsParser
 {
 
+    public:
+
+        //! How positional (non-option) file arguments are accepted.
+        enum class Files
+        {
+            //! No file arguments are accepted.
+            None,
+            //! Any number of file arguments, all optional.
+            Multiple,
+            //! Exactly one mandatory file argument.
+            Single
+        };
+
     protected:
 
         //! Application executable.
         QString executable;
         //! Commandline arguments.
         QMap<QString,RArgumentOption> arguments;
-        //! Default files are enabled.
-        bool filesEnabled;
+        //! Accepted file arguments.
+        Files filesMode;
         //! List of default files to open.
         QStringList files;
         //! List of valid options.
@@ -33,7 +46,7 @@ class RArgumentsParser
         //! Constructor.
         RArgumentsParser(const QStringList &argumentList,
                          const QList<RArgumentOption> &validOptions,
-                         bool filesEnabled);
+                         Files filesMode);
 
         //! Copy constructor.
         RArgumentsParser(const RArgumentsParser &argumentsParser);

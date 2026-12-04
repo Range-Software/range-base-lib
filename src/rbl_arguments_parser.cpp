@@ -13,14 +13,14 @@ void RArgumentsParser::_init(const RArgumentsParser *pArgumentsParser)
     {
         this->executable = pArgumentsParser->executable;
         this->arguments = pArgumentsParser->arguments;
-        this->filesEnabled = pArgumentsParser->filesEnabled;
+        this->filesMode = pArgumentsParser->filesMode;
         this->files = pArgumentsParser->files;
         this->validOptions = pArgumentsParser->validOptions;
     }
 }
 
-RArgumentsParser::RArgumentsParser(const QStringList &argumentList, const QList<RArgumentOption> &validOptions, bool filesEnabled)
-    : filesEnabled(filesEnabled)
+RArgumentsParser::RArgumentsParser(const QStringList &argumentList, const QList<RArgumentOption> &validOptions, Files filesMode)
+    : filesMode(filesMode)
 {
     this->_init();
     foreach (const RArgumentOption &option, validOptions)
@@ -96,63 +96,75 @@ void RArgumentsParser::printHelp() const
 {
     uint optionWidth = 40;
 
-    RLogger::info("Usage: %s%s <mandatory arguments> [file arguments] [action [optional] arguments] [logger arguments]\n",
-                  this->executable.toUtf8().constData(),
-                  this->filesEnabled ? " [file(s)]" : "");
-    RLogger::info("\n");
-    RLogger::info("  Mandatory:\n");
-    foreach (const RArgumentOption &option, this->validOptions)
+    auto hasCategory = [&](RArgumentOption::Category category)
     {
-        if (option.getCategory() == RArgumentOption::Mandatory)
+        foreach (const RArgumentOption &option, this->validOptions)
         {
+            if (option.getCategory() == category)
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    QString usage = this->executable;
+    if (this->filesMode == Files::Multiple)
+    {
+        usage += " [file(s)]";
+    }
+    else if (this->filesMode == Files::Single)
+    {
+        usage += " <file>";
+    }
+    if (hasCategory(RArgumentOption::Mandatory))
+    {
+        usage += " <mandatory arguments>";
+    }
+    if (hasCategory(RArgumentOption::File))
+    {
+        usage += " [file arguments]";
+    }
+    if (hasCategory(RArgumentOption::Action))
+    {
+        usage += hasCategory(RArgumentOption::Optional) ? " [action [optional] arguments]" : " [action arguments]";
+    }
+    else if (hasCategory(RArgumentOption::Optional))
+    {
+        usage += " [optional arguments]";
+    }
+    if (hasCategory(RArgumentOption::Logger))
+    {
+        usage += " [logger arguments]";
+    }
+
+    RLogger::info("Usage: %s\n",usage.toUtf8().constData());
+
+    auto printSection = [&](const char *title, RArgumentOption::Category category)
+    {
+        bool headerPrinted = false;
+        foreach (const RArgumentOption &option, this->validOptions)
+        {
+            if (option.getCategory() != category)
+            {
+                continue;
+            }
+            if (!headerPrinted)
+            {
+                RLogger::info("\n");
+                RLogger::info("  %s:\n",title);
+                headerPrinted = true;
+            }
             RLogger::info("    %s\n",option.getHelpMessage(optionWidth).toUtf8().constData());
         }
-    }
-    RLogger::info("\n");
-    RLogger::info("  File:\n");
-    foreach (const RArgumentOption &option, this->validOptions)
-    {
-        if (option.getCategory() == RArgumentOption::Category::File)
-        {
-            RLogger::info("    %s\n",option.getHelpMessage(optionWidth).toUtf8().constData());
-        }
-    }
-    RLogger::info("\n");
-    RLogger::info("  Action:\n");
-    foreach (const RArgumentOption &option, this->validOptions)
-    {
-        if (option.getCategory() == RArgumentOption::Action)
-        {
-            RLogger::info("    %s\n",option.getHelpMessage(optionWidth).toUtf8().constData());
-        }
-    }
-    RLogger::info("\n");
-    RLogger::info("  Optional:\n");
-    foreach (const RArgumentOption &option, this->validOptions)
-    {
-        if (option.getCategory() == RArgumentOption::Optional)
-        {
-            RLogger::info("    %s\n",option.getHelpMessage(optionWidth).toUtf8().constData());
-        }
-    }
-    RLogger::info("\n");
-    RLogger::info("  Logger:\n");
-    foreach (const RArgumentOption &option, this->validOptions)
-    {
-        if (option.getCategory() == RArgumentOption::Logger)
-        {
-            RLogger::info("    %s\n",option.getHelpMessage(optionWidth).toUtf8().constData());
-        }
-    }
-    RLogger::info("\n");
-    RLogger::info("  Help:\n");
-    foreach (const RArgumentOption &option, this->validOptions)
-    {
-        if (option.getCategory() == RArgumentOption::Help)
-        {
-            RLogger::info("    %s\n",option.getHelpMessage(optionWidth).toUtf8().constData());
-        }
-    }
+    };
+
+    printSection("Mandatory",RArgumentOption::Mandatory);
+    printSection("File",RArgumentOption::File);
+    printSection("Action",RArgumentOption::Action);
+    printSection("Optional",RArgumentOption::Optional);
+    printSection("Logger",RArgumentOption::Logger);
+    printSection("Help",RArgumentOption::Help);
 }
 
 void RArgumentsParser::printVersion() const
@@ -210,8 +222,12 @@ void RArgumentsParser::processArgumentList(const QStringList &argumentList)
         }
         else
         {
-            if (this->filesEnabled && !RArgumentOption::isOption(argumentList[i]))
+            if (this->filesMode != Files::None && !RArgumentOption::isOption(argumentList[i]))
             {
+                if (this->filesMode == Files::Single && !this->files.isEmpty())
+                {
+                    throw RError(RError::Type::InvalidInput,R_ERROR_REF,"Only one file can be given, unexpected argument \'%s\'",argumentList[i].toUtf8().constData());
+                }
                 this->files.append(argumentList[i]);
             }
             else
@@ -223,6 +239,12 @@ void RArgumentsParser::processArgumentList(const QStringList &argumentList)
 
     if (!exclusiveSet)
     {
+        // Check for mandatory file
+        if (this->filesMode == Files::Single && this->files.isEmpty())
+        {
+            throw RError(RError::Type::InvalidInput,R_ERROR_REF,"Missing mandatory file argument");
+        }
+
         // Check for mandatory options
         foreach (const RArgumentOption &rArgument, this->validOptions)
         {

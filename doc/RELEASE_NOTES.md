@@ -1,3 +1,25 @@
+## Version 1.3.0
+
+### Improvements
+
+#### RArgumentsParser
+
+- File arguments given without an option flag can be required: with
+  `RArgumentsParser::Files::Single` exactly one file must be given, otherwise
+  parsing fails with "Missing mandatory file argument" or "Only one file can be
+  given". `--help` and `--version` still work without a file
+- `printHelp()` leaves out sections which have no options, and the usage line
+  lists only the kinds of arguments the application accepts, e.g.
+  `fea-solver <file> [optional arguments] [logger arguments]`
+
+### Upgrade notes
+
+- The last constructor argument of **RArgumentsParser** is the new
+  `RArgumentsParser::Files` enum instead of `bool filesEnabled`. Replace `false`
+  with `Files::None` and `true` with `Files::Multiple`
+
+---
+
 ## Version 1.2.2
 
 ### Bug fixes
